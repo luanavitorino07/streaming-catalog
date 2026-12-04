@@ -1,5 +1,8 @@
+
 #include <stdint.h>
 #include <stdlib.h>
+#include <math.h>
+
 #include "../tad/Hash.h"
 
 size_t hash_bucket(const HashTable *t, int id) {
@@ -8,121 +11,174 @@ size_t hash_bucket(const HashTable *t, int id) {
 }
 
 HashStatus hash_create(HashTable *t, size_t capacity) {
-    if (capacity == 0) return HASH_INVALID_ARGUMENT;
+    if (t == NULL || capacity == 0)
+        return HASH_INVALID_ARGUMENT;
 
-    t->buckets = calloc(capacity, sizeof(HashNode *));
-    t->capacity = 0; 
-    t->count = 0; 
-    t->collisions = 0; 
-    t->steps = 0;
+    HashNode **buckets = calloc(capacity, sizeof(HashNode *));
 
-    if (t->buckets == NULL) return HASH_MEMORY_ERROR;
+    if (buckets == NULL)
+        return HASH_MEMORY_ERROR;
+
+    t->buckets = buckets;
     t->capacity = capacity;
+    t->count = 0;
+    t->collisions = 0;
+    t->steps = 0;
 
     return HASH_OK;
 }
 
 void hash_destroy(HashTable *t) {
+    if (t == NULL)
+        return;
+
     if (t->buckets != NULL) {
-        for (size_t b = 0; b < t->capacity; b++) {
-            HashNode *n = t->buckets[b];
-            while (n != NULL) {
-                HashNode *next = n->next;
-                free(n);
-                n = next;
+        for (size_t i = 0; i < t->capacity; i++) {
+            HashNode *node = t->buckets[i];
+
+            while (node != NULL) {
+                HashNode *next = node->next;
+                free(node);
+                node = next;
             }
         }
+
         free(t->buckets);
     }
 
-    t->buckets = NULL; 
-    t->capacity = 0; 
-    t->count = 0;
-    t->collisions = 0; 
-    t->steps = 0;
+    *t = (HashTable)HASH_TABLE_INIT;
 }
 
 HashStatus hash_insert(HashTable *t, int id, size_t pos) {
-    if (t->buckets == NULL || id < 0) return HASH_INVALID_ARGUMENT;
+    if (t == NULL || t->buckets == NULL ||
+        t->capacity == 0 || id < 0)
+        return HASH_INVALID_ARGUMENT;
 
-    size_t b = hash_bucket(t, id);
+    size_t bucket = hash_bucket(t, id);
 
-    for (HashNode *n = t->buckets[b]; n != NULL; n = n->next){
-        if (n->id == id) return HASH_DUPLICATED_ID;
+    for (HashNode *node = t->buckets[bucket];
+         node != NULL;
+         node = node->next) {
+
+        if (node->id == id)
+            return HASH_DUPLICATED_ID;
     }
 
-    HashNode *node = malloc(sizeof *node);
+    HashNode *new_node = malloc(sizeof(HashNode));
 
-    if (node == NULL) return HASH_MEMORY_ERROR;
-    if (t->buckets[b] != NULL) t->collisions++;   
+    if (new_node == NULL)
+        return HASH_MEMORY_ERROR;
 
-    node->id = id; node->pos = pos;
-    node->next = t->buckets[b];
+    if (t->buckets[bucket] != NULL)
+        t->collisions++;
 
-    t->buckets[b] = node;
+    new_node->id = id;
+    new_node->pos = pos;
+    new_node->next = t->buckets[bucket];
+
+    t->buckets[bucket] = new_node;
     t->count++;
 
     return HASH_OK;
 }
 
 HashStatus hash_remove(HashTable *t, int id) {
-    if (t->buckets == NULL || id < 0) return HASH_INVALID_ARGUMENT;
+    if (t == NULL || t->buckets == NULL ||
+        t->capacity == 0 || id < 0)
+        return HASH_INVALID_ARGUMENT;
 
-    HashNode **pp = &t->buckets[hash_bucket(t, id)];
+    HashNode **current = &t->buckets[hash_bucket(t, id)];
 
-    while (*pp != NULL) {
-        if ((*pp)->id == id) {
-            HashNode *dead = *pp;
-            *pp = dead->next;          
-            free(dead);
+    while (*current != NULL) {
+        if ((*current)->id == id) {
+            HashNode *removed = *current;
+
+            *current = removed->next;
+            free(removed);
+
             t->count--;
             return HASH_OK;
         }
-        pp = &(*pp)->next;
+
+        current = &(*current)->next;
     }
+
     return HASH_NOT_FOUND;
 }
 
 ptrdiff_t hash_search(HashTable *t, int id) {
-    if (t->buckets == NULL || id < 0) return -1;
+    if (t == NULL || t->buckets == NULL ||
+        t->capacity == 0 || id < 0)
+        return -1;
 
-    for (HashNode *n = t->buckets[hash_bucket(t, id)]; n; n = n->next) {
+    HashNode *node = t->buckets[hash_bucket(t, id)];
+
+    while (node != NULL) {
         t->steps++;
-        if (n->id == id) return (ptrdiff_t)n->pos;
+
+        if (node->id == id)
+            return (ptrdiff_t)node->pos;
+
+        node = node->next;
     }
 
     return -1;
 }
 
 size_t hash_capacity_for(size_t n, double alpha) {
-    if (n == 0 || alpha <= 0.0) return 1;
+    if (!isfinite(alpha) || alpha <= 0.0 || alpha > 1.0)
+        return 0;
 
-    size_t m = (size_t)((double)n / alpha);
-    if ((double)m * alpha < (double)n) m++;    
+    if (n == 0)
+        return 1;
 
-    return m ? m : 1;
+    return (size_t)ceil((double)n / alpha);
 }
 
 HashStatus hash_build(HashTable *t, const Catalog *c, double alpha) {
-    if (alpha <= 0.0) return HASH_INVALID_ARGUMENT;
+    if (t == NULL || c == NULL ||
+        !isfinite(alpha) || alpha <= 0.0 || alpha > 1.0)
+        return HASH_INVALID_ARGUMENT;
 
-    hash_destroy(t);
+    size_t capacity = hash_capacity_for(c->size, alpha);
 
-    HashStatus s = hash_create(t, hash_capacity_for(c->size, alpha));
-    if (s != HASH_OK) return s;
+    if (capacity == 0)
+        return HASH_INVALID_ARGUMENT;
+
+    HashTable new_table = HASH_TABLE_INIT;
+
+    HashStatus status = hash_create(&new_table, capacity);
+
+    if (status != HASH_OK)
+        return status;
 
     for (size_t i = 0; i < c->size; i++) {
-        s = hash_insert(t, c->movies[i].id, i);
-        if (s != HASH_OK) { 
-            hash_destroy(t); 
-            return s; 
+        status = hash_insert(
+            &new_table,
+            c->movies[i].id,
+            i
+        );
+
+        if (status != HASH_OK) {
+            hash_destroy(&new_table);
+            return status;
         }
     }
+
+    hash_destroy(t);
+    *t = new_table;
+
     return HASH_OK;
 }
 
 double hash_load_factor(const HashTable *t) {
-    return t->capacity ? (double)t->count / (double)t->capacity : 0.0;
+    if (t == NULL || t->capacity == 0)
+        return 0.0;
+
+    return (double)t->count / (double)t->capacity;
 }
 
-void hash_reset_steps(HashTable *t) { t->steps = 0; }
+void hash_reset_steps(HashTable *t) {
+    if (t != NULL)
+        t->steps = 0;
+}
