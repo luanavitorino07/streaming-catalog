@@ -1,29 +1,27 @@
+
 #include <stdio.h>
+
 #include "../tad/Catalog.h"
 #include "../tad/CSV.h"
 
-int main(void) {
+void gui_start(int argc, char **argv, Catalog *catalog);
+
+int main(int argc, char **argv) {
     Catalog catalog;
 
     catalogCreate(&catalog);
 
-    if (!import_csv(&catalog, "data/imdb_clean.csv")) {
-        printf("Error importing CSV.\n");
+    const char *filename = argc > 1
+        ? argv[1]
+        : "data/imdb_clean.csv";
+
+    if (!import_csv(&catalog, filename)) {
+        fprintf(stderr, "Erro ao importar: %s\n", filename);
         catalogDestroy(&catalog);
         return 1;
     }
 
-    printf("Movies imported: %zu\n", catalog.size);
-
-    for (size_t i = 0; i < 5 && i < catalog.size; i++) {
-        printf(
-            "%d | %s | %d | %.1f\n",
-            catalog.movies[i].id,
-            catalog.movies[i].title,
-            catalog.movies[i].year,
-            catalog.movies[i].rating
-        );
-    }
+    gui_start(argc, argv, &catalog);
 
     catalogDestroy(&catalog);
 
