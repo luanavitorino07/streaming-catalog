@@ -1,0 +1,16 @@
+experimento: ordenacao
+compilador: 15.2.0
+padrao C (__STDC_VERSION__): 201112
+opcoes de compilacao: gcc -O2 -std=c11
+relogio: CLOCK_MONOTONIC (tempo decorrido de parede, NAO tempo de CPU)
+unidade de tempo nos CSVs: segundos (double, 9 casas decimais)
+resolucao do relogio: 1 ns
+gerador de numeros aleatorios: rand() com srand(semente) por configuracao; a semente fica na coluna 'seed'
+tamanhos: 500, 2000, 8000 (fator 4 entre eles); repeticoes por configuracao: 5
+entradas: sorted, reverse, random (notas 1.0-10.0 em passos de 0.1), equal_keys (todas as notas iguais); ids unicos
+ordem: nota crescente, desempate por id crescente (ordem total); todas as ordenacoes usam o mesmo tipo Movie e o mesmo criterio
+comparacoes: comparacoes entre chaves (nota/id) contadas pela biblioteca Sort; contadores zerados a cada execucao
+movimentacoes: copia de elemento = 1 unidade; troca por temporario = 3 unidades
+tempo: media por execucao de 'inner_runs' execucoes (copia da entrada fora do trecho cronometrado); sem leitura/gravacao de arquivos no trecho
+validacao: sorted_ok (ordem total) e preserved_ok (igual a referencia qsort, posicao a posicao); correct = ambos
+semente do algoritmo aleatorio (pivo do quick): srand(seed + 100000*(algoritmo+1) + execucao)

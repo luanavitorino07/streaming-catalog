@@ -1,0 +1,15 @@
+experimento: busca
+compilador: 15.2.0
+padrao C (__STDC_VERSION__): 201112
+opcoes de compilacao: gcc -O2 -std=c11
+relogio: CLOCK_MONOTONIC (tempo decorrido de parede, NAO tempo de CPU)
+unidade de tempo nos CSVs: segundos (double, 9 casas decimais)
+resolucao do relogio: 1 ns
+gerador de numeros aleatorios: rand() com srand(semente) por configuracao; a semente fica na coluna 'seed'
+tamanhos: 500, 2000, 8000; repeticoes: 5; 1000 consultas por lote (500 presentes + 500 ausentes), MESMA sequencia para todos os metodos
+distribuicoes de ids: regular (100+5*i) e clustered (8 aglomerados de ids consecutivos separados por lacunas de 1.000.000); ausentes sorteados na faixa [min, max+10%]
+metodos: linear (colecao desordenada), binary e interpolation (copia ordenada por id), hash (alpha=0.50, indice na colecao principal)
+comparacoes: comparacoes entre chaves de cada familia, contadas pela biblioteca; contadores zerados a cada execucao
+prep_seconds: tempo medio de PREPARAR o indice (ordenar copia por id com heapsort / construir a tabela hash) em 20 repeticoes; linear = 0. E tambem o custo de RECONSTRUIR o indice apos uma atualizacao
+query_batch_seconds: tempo medio de UM lote de 1000 consultas em 50 lotes consecutivos, indices ja preparados
+validacao: cada consulta e conferida pelo registro devolvido (id) contra a ausencia/presenca de referencia; correct=1 se todas concordam

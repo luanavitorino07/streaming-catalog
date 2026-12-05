@@ -1,0 +1,17 @@
+experimento: hash
+compilador: 15.2.0
+padrao C (__STDC_VERSION__): 201112
+opcoes de compilacao: gcc -O2 -std=c11
+relogio: CLOCK_MONOTONIC (tempo decorrido de parede, NAO tempo de CPU)
+unidade de tempo nos CSVs: segundos (double, 9 casas decimais)
+resolucao do relogio: 1 ns
+gerador de numeros aleatorios: rand() com srand(semente) por configuracao; a semente fica na coluna 'seed'
+tamanhos: 500, 2000, 8000; fatores de carga ALVO: 0.25, 0.50, 0.75 (a capacidade M vem de hash_build; a carga REAL = N/M esta em actual_load_factor); repeticoes: 5
+distribuicoes de ids: regular (1..n), random_sparse (ids unicos sorteados em [1,100n]), clustered (8 aglomerados com lacunas de 1.000.000), forced_collision (ids multiplos de M => mesma posicao inicial se a funcao hash for id mod M)
+consultas: 1000 por lote (500 ids presentes + 500 ausentes), mesma sequencia nos tres fatores de carga de uma mesma repeticao/tamanho/distribuicao
+fases: initial (tabela cheia) e after_removal (10% dos registros removidos com hash_remove; as consultas sao repetidas e devem recusar as chaves removidas e achar as demais)
+collisions: contador da biblioteca durante a construcao (definicao: insercao cuja posicao inicial ja esta ocupada); comparisons = comparacoes entre chaves; steps = posicoes/nos percorridos (sondagens)
+average_comparisons: comparacoes por consulta; avg_comp_present / avg_comp_absent separam chave presente de ausente
+build_seconds: tempo medio de construir a tabela (20 repeticoes); query_batch_seconds: tempo medio de UM lote de 1000 consultas em 50 lotes; remove_seconds: tempo total das remocoes
+validacao: correct=1 se todas as consultas retornam o registro correto (ou ausencia correta) segundo a referencia
+build_ok=0: a tabela nao pode ser construida naquele nivel (ex.: sondagem quadratica nao encontra posicao livre); nesse caso as demais colunas ficam em zero
